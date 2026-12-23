@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · Background inspection</title>
+<style>
+*{box-sizing:border-box}body{background:#141716;color:#efede5;max-width:1420px;margin:auto;padding:2vw;font:15px/1.45 system-ui}
+header,nav{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+b{letter-spacing:.13em;color:#ebc890;font-size:12px;margin-right:auto}
+button,select,a{background:#252926;border:1px solid #50554e;color:inherit;padding:8px 13px;border-radius:6px;font:inherit;cursor:pointer;text-decoration:none}
+button[aria-pressed=true]{background:#ebc890;color:#141716}figure{margin:0;position:relative;width:fit-content;max-width:100%;margin-inline:auto}
+canvas{display:block;max-width:100%;max-height:66vh;cursor:zoom-in}figure i{position:absolute;border-radius:50%;border:2px solid #ffcc7f;box-shadow:0 0 0 1px #111;transform:translate(-50%,-50%);aspect-ratio:1;pointer-events:none}
+p{color:#c4c8bf;margin:10px 0}small{color:#b9c3ba}section{display:flex;gap:12px;flex-wrap:wrap}section div{flex:1;min-width:min(100%,310px)}
+section canvas{width:100%;cursor:auto}#counter{margin-left:auto}
+</style>
+<header><b>FIELDROOM &nbsp; / &nbsp; BACKGROUND INSPECTION</b><select id="filter" aria-label="Set"></select><select id="frame" aria-label="Photograph"></select><button id="prev">←</button><button id="next">→</button></header>
+<nav><button id="before">Delivered</button><button id="after">Lightroom study</button><label><input id="show" type="checkbox"> Show location</label><a id="full" target="_blank">Full size ↗</a><small id="counter"></small></nav>
+<figure><canvas id="view"></canvas><i id="ring"></i></figure>
+<p id="note"></p><nav id="points"></nav>
+<small>Click the photograph to inspect native detail. Use the arrow keys to change frames and B to compare.</small>
+<section id="detail"></section>
+<script>
+const data=/*DATA*/,el=id=>document.getElementById(id);
+const groups={'Studies':r=>r.trial,'All alerts':r=>r.findings.length,'Dark mark':r=>r.findings.some(f=>f.kind==='Dark mark'),'Bright patch':r=>r.findings.some(f=>f.kind==='Bright patch'),'Line at head':r=>r.findings.some(f=>f.kind==='Line at head'),'All frames':()=>true};
+let list=[],row,images=[],mode=0,point,ticket=0;
+for(const [k,match] of Object.entries(groups)){
+ const count=data.rows.filter(match).length;
+ if(count)el('filter').add(new Option(k+' · '+count,k));
+}
+if(data.previews)el('before').textContent='Camera preview';
+function select(){
+ list=data.rows.filter(groups[el('filter').value]);el('frame').replaceChildren();
+ list.forEach((r,i)=>el('frame').add(new Option(r.label,i)));load();
+}
+async function load(){
+ const id=++ticket;row=list[el('frame').selectedIndex];if(!row)return;
+ images=[];el('view').width=1;el('counter').textContent='';el('full').removeAttribute('href');el('detail').replaceChildren();el('points').replaceChildren();el('ring').hidden=true;
+ el('note').textContent='Loading…';el('after').hidden=!row.trial;el('show').checked=!row.trial;
+ const group=el('filter').value;
+ const spots=group==='Studies'?row.regions:row.findings.filter(f=>!['Dark mark','Bright patch','Line at head'].includes(group)||f.kind===group);
+ point=spots[0]||{x:.5,y:.5,radius:.02};
+ const loaded=await Promise.all([row.url,row.trial].filter(Boolean).map(async url=>{let img=new Image();img.src=url;await img.decode();return img})).catch(()=>null);
+ if(ticket!==id)return;
+ if(!loaded){el('note').textContent='Image unavailable. Check the local file.';return}
+ images=loaded;mode=group==='Studies'?images.length-1:0;
+ el('note').textContent=row.note||'Inspect the suggested location in context. Natural textures, reflections and architecture can trigger these checks.';
+ spots.forEach((s,i)=>{let b=document.createElement('button');b.textContent=s.kind+' '+(i+1);b.onclick=()=>{point=s;el('show').checked=true;render()};el('points').append(b)});
+ render();
+}
+function render(){
+ if(!images.length)return;
+ const img=images[mode],v=el('view'),ctx=v.getContext('2d'),turn=({3:2,6:1,8:3})[row.orientation]||0;
+ const w=turn%2?img.height:img.width,h=turn%2?img.width:img.height,s=Math.min(1,2200/w);
+ v.width=w*s;v.height=h*s;ctx.translate(v.width/2,v.height/2);ctx.rotate(turn*Math.PI/2);ctx.drawImage(img,-img.width*s/2,-img.height*s/2,img.width*s,img.height*s);
+ el('full').href=img.src;el('counter').textContent=w+' × '+h;
+ el('before').setAttribute('aria-pressed',mode===0);el('after').setAttribute('aria-pressed',mode===1);
+ el('ring').hidden=!el('show').checked;Object.assign(el('ring').style,{left:point.x*100+'%',top:point.y*100+'%',width:Math.max(3,point.radius*230)+'%'});
+ el('detail').replaceChildren();
+ images.forEach((im,i)=>{
+  const d=document.createElement('div'),c=document.createElement('canvas');d.textContent=i?'Lightroom study':el('before').textContent;c.width=560;c.height=265;
+  const a=c.getContext('2d');a.translate(280,132);a.translate(Math.round((.5-point.x)*w),Math.round((.5-point.y)*h));a.rotate(turn*Math.PI/2);a.drawImage(im,-im.width/2,-im.height/2);d.append(c);el('detail').append(d);
+ });
+}
+function move(step){el('frame').selectedIndex=(el('frame').selectedIndex+step+list.length)%list.length;load()}
+el('view').onclick=e=>{point={x:e.offsetX/el('view').clientWidth,y:e.offsetY/el('view').clientHeight,radius:.02};render()};
+el('filter').onchange=select;el('frame').onchange=load;el('show').onchange=render;
+el('prev').onclick=()=>move(-1);el('next').onclick=()=>move(1);
+el('before').onclick=()=>{mode=0;render()};el('after').onclick=()=>{mode=images.length-1;render()};
+onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1);if(e.key.toLowerCase()==='b'&&images.length===2){mode=1-mode;render()}};
+select();
+</script></html>

@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "direction": [
+    "Choose the treatment for each photograph independently. Keep ordinary moments when they tell the story.",
+    "Consider a bolder finish for exceptional material and preserve an authentic version separately.",
+    "A missed group or rider is a coverage problem. Preserve meaningful moments independently of Hero eligibility."
+  ],
+  "checks": {
+    "travel": [
+      "Check the intended focal plane, frame edges, horizon and architectural verticals.",
+      "Evaluate negative space and the path through the frame before cropping."
+    ],
+    "people": [
+      "Inspect the eyes, skin, shadow transitions and hands. Keep expressive light and natural texture.",
+      "Check whether everyone in the group appears in a usable frame."
+    ],
+    "action": [
+      "Review adjacent frames for readable movement, leading space, hand and equipment position and true separation from the background.",
+      "Inspect the athlete, dark fabric, board and lines at native size. Visible spray cannot establish rider focus.",
+      "Assess the rider before the landscape. Reserve technical misses even if the trick is rare."
+    ],
+    "finish": [
+      "Inspect corrected images against the prior edit and original framing. Keep the edit with the best subject separation and credible detail.",
+      "A Hero needs its own current native review. There is no minimum count."
+    ],
+    "backlight": [
+      "Protect rim light and compare the shaded side with the surroundings. Try a small local lift before brightening the whole subject. Check for halos and noisy blacks."
+    ],
+    "group": [
+      "Compare expressions across the burst. Check edge faces and hands. Preserve the shared moment even when it belongs outside Heroes."
+    ],
+    "mask": [
+      "Check mask edges on hair, spray and fine lines. Compare at fit size and native scale. Keep the simpler edit if separation looks artificial."
+    ],
+    "identity": [
+      "Use confirmed source keys for people. Clothing or a cap alone cannot identify a rider."
+    ],
+    "portrait": [
+      "Compare the eyes with the brightest shoulder and background. Keep natural texture and directional shadows."
+    ],
+    "alternative": [
+      "Consider warm highlights against cool surroundings, restrained color or monochrome when the gesture and light support it. Preserve the documentary edit."
+    ]
+  },
+  "feedback": [],
+  "scope": "Notes on earlier photographs are examples. Do not carry Lightroom IDs, crop coordinates, identities or grades into another shoot."
+}

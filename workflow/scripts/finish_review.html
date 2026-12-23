@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · Photoshop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:0 3vw;background:#101719;color:#f5f1e7;font:15px/1.45 system-ui;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+header,footer,nav{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}header,footer{padding:14px 0}
+strong,h1{font:normal 25px Georgia;margin:0}small{letter-spacing:2px;color:#e9bd8c}
+button,a,select{padding:8px 12px;font:inherit;cursor:pointer;background:#101719;border:1px solid #496165;border-radius:5px;color:inherit;text-decoration:none}
+button:hover,a:hover,button[aria-pressed=true]{background:#30484b}button:disabled{opacity:.55}
+main{overflow:auto;min-height:0}figure{margin:auto;width:100%;height:100%;position:relative;cursor:zoom-in}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}figure.zoom{cursor:zoom-out}
+p{margin:10px 0 0;color:#bed0cf;max-width:88ch}footer{border-top:1px solid #314245;margin-top:12px}
+@media(max-width:650px){strong,h1{font-size:20px}body{font-size:13px}header,footer{padding:7px 0}button,a{padding:6px 8px}p{min-height:5.8em}}
+</style>
+<header><strong>Fieldroom <small> / Photoshop</small></strong><nav><button id="earlier">Lightroom</button><button id="finish">Finish</button><a id="full" target="_blank">Full JPEG ↗</a></nav></header>
+<main id="view"><figure id="frame"><img id="old" alt="Earlier version"><img id="photo" alt="Finished photograph"></figure></main>
+<p id="note"></p>
+<footer><div><small id="label"></small><h1 id="title"></h1></div><nav><button id="prev" aria-label="Previous">←</button><span id="count"></span><button id="next" aria-label="Next">→</button></nav></footer>
+<script>
+const rows=/*DATA*/,el=id=>document.getElementById(id),view=el('view'),frame=el('frame');
+let at=0;
+const areas=document.createElement('select'),psd=document.createElement('a');
+if(rows[0].psd){
+ areas.setAttribute('aria-label','Inspect adjustment');
+ psd.target='_blank';
+ el('earlier').before(areas);el('full').after(psd);
+ areas.onchange=()=>{
+  const r=rows[at],target=r.audit[areas.value];
+  if(!target)return fit();
+  zoom(r,target.point[0]*r.width,target.point[1]*r.height);
+ };
+}
+function compare(before){
+ const r=rows[at];before=Boolean(before&&r.previous);
+ el('photo').hidden=before;el('old').hidden=!before;
+ el('earlier').setAttribute('aria-pressed',String(before));
+ el('finish').setAttribute('aria-pressed',String(!before));
+ el('full').href=before?r.previous:r.file;
+}
+function fit(){frame.style.cssText='';frame.classList.remove('zoom');areas.value=''}
+function show(i){
+ at=(i+rows.length)%rows.length;const r=rows[at];fit();
+ if(r.psd){
+  psd.href=r.psd;psd.textContent=r.layers+' layers · PSD ↗';
+  areas.replaceChildren(new Option('Full composition',''),...Object.keys(r.audit).map(key=>new Option(key,key)));
+ }
+ el('photo').src=r.file;el('old').src=r.previous||r.file;
+ el('earlier').disabled=!r.previous;el('finish').textContent=r.previous?'Finish':'Kept';
+ el('title').textContent=r.title;el('note').textContent=r.note;
+ el('label').textContent=r.source+'  /  '+r.width+' × '+r.height;
+ el('count').textContent=(at+1)+' / '+rows.length;
+ compare(false);location.replace('#'+r.source);
+}
+frame.onclick=e=>{
+ if(frame.classList.contains('zoom'))return fit();
+ const r=rows[at],box=frame.getBoundingClientRect(),s=Math.min(box.width/r.width,box.height/r.height);
+ const x=(e.clientX-box.left-box.width/2)/s+r.width/2,y=(e.clientY-box.top-box.height/2)/s+r.height/2;
+ if(x<0||x>r.width||y<0||y>r.height)return;
+ zoom(r,x,y);
+};
+function zoom(r,x,y){
+ frame.style.width=r.width+'px';frame.style.height=r.height+'px';frame.classList.add('zoom');
+ view.scrollLeft=x-view.clientWidth/2;view.scrollTop=y-view.clientHeight/2;
+};
+el('prev').onclick=()=>show(at-1);el('next').onclick=()=>show(at+1);
+el('earlier').onclick=()=>compare(true);el('finish').onclick=()=>compare(false);
+document.onkeydown=e=>{
+ if(e.key==='ArrowRight')show(at+1);
+ if(e.key==='ArrowLeft')show(at-1);
+ if(e.key==='Escape')fit();
+ if(e.key.toLowerCase()==='b'&&!e.repeat)compare(!el('photo').hidden);
+};
+show(Math.max(0,rows.findIndex(r=>r.source===location.hash.slice(1))));
+</script></html>

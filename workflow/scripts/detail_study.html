@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldroom · Detail study</title>
+<style>
+body{background:#111718;color:#f7f4ec;margin:3vw auto;width:min(94vw,1180px);font:16px/1.5 system-ui}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{font:34px Georgia;margin:12px 0}small,a{color:#efbf86}p{color:#c0cccd}button{border:1px solid #506060;border-radius:5px;background:#1e292b;color:inherit;padding:9px 16px;cursor:pointer}button[aria-pressed=true]{background:#efbf86;color:#121819}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:15px}article{background:#1a2325;padding:12px;border-radius:8px}canvas{width:100%;display:block;margin:12px 0}a{text-decoration:none}img{width:100%;cursor:crosshair}footer{font-size:14px;color:#9fb0b2;margin-top:18px}
+</style>
+<small>FIELDROOM &nbsp; / &nbsp; NATIVE DETAIL</small>
+<header><h1></h1><nav></nav></header>
+<p>Choose a review point or click any overview to move all views together. Open a title for the original JPEG.</p>
+<main></main><footer>Percentages compare median changes in matched shadow grain and edge contrast against the first edit. A lower grain estimate can also mean lost texture. Check fine edges and facial detail before selecting a treatment.</footer>
+<script>
+const data=/*DATA*/;
+document.querySelector('h1').textContent=data.label;
+const add=(parent,tag,text)=>{const e=document.createElement(tag);parent.append(e);if(text)e.textContent=text;return e};
+let point=data.points[0];
+const fmt=n=>n==null?'—':(n>0?'+':'')+n+'%';
+const tiles=data.rows.map(row=>{
+ const card=add(document.querySelector('main'),'article');
+ add(card,'a',row.title+' ↗').href=row.url;
+ const c=add(card,'canvas'),im=add(card,'img');
+ im.alt=row.title;im.onload=()=>draw();im.src=row.url;
+ im.onclick=e=>select([e.offsetX/im.clientWidth,e.offsetY/im.clientHeight]);
+ add(card,'p',row.grain===undefined?'Reference':('Grain '+fmt(row.grain)+'  ·  Edges '+fmt(row.edge)));
+ add(card,'div',row.flags.join(' '));
+ return {im,c};
+});
+function draw(){
+ for(const {im,c} of tiles){
+  if(!im.naturalWidth)continue;
+  c.width=Math.round(c.clientWidth*devicePixelRatio);c.height=Math.round(c.width*.75);
+  const pos=(n,d,s)=>Math.max(0,Math.min(Math.round(n*d-s/2),d-s));
+  c.getContext('2d').drawImage(im,pos(point[0],im.naturalWidth,c.width),pos(point[1],im.naturalHeight,c.height),c.width,c.height,0,0,c.width,c.height)
+ }
+}
+function select(p){point=p;buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(p===data.points[i])));draw()}
+const buttons=data.points.map((p,i)=>{const b=add(document.querySelector('nav'),'button',String(i+1));b.onclick=()=>select(p);return b});
+onresize=draw;select(point)
+</script></html>

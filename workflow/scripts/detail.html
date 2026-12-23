@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · Native detail</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:2vw 4vw 4vw;background:#111314;color:#f6f3eb;font:16px/1.45 "Segoe UI",sans-serif;max-width:1700px}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #34393b;padding-bottom:14px}
+b,em,a{color:#edbf86}em{font-style:normal}b{letter-spacing:3px;font-size:13px}
+button,select{background:#24282b;color:inherit;border:1px solid #484c50;border-radius:6px;font:inherit;padding:6px 12px;cursor:pointer}button:hover{border-color:#edbf86}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,31%);gap:3vw;margin:22px 0}
+h1{font:normal clamp(25px,3vw,42px) Georgia;margin:6px 0 16px}p,small{color:#b6bec1}small{font-size:14px}
+#view{height:clamp(300px,46vh,700px);display:grid;place-items:center;background:#090b0c}
+#frame{position:relative}#full{width:100%;display:block}
+.marker{position:absolute;border:1px solid #ffca78;box-shadow:0 0 0 1px #1119}
+.marker span{position:absolute;bottom:100%;left:-1px;background:#ffca78;color:#111;font:bold 12px/16px sans-serif;padding:0 4px}
+#strip{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+figure{margin:0;width:224px}canvas{display:block;background:#202327}
+figcaption{padding:8px 0;font-size:14px}
+@media(max-width:820px){main{grid-template-columns:1fr}body{padding:16px}}
+</style>
+<header><b>FIELDROOM &nbsp; / &nbsp; NATIVE DETAIL</b><nav>
+<select id="filter" aria-label="Inspection queue"></select><button id="prev" aria-label="Previous">←</button><select id="pick" aria-label="Photograph"></select><button id="next" aria-label="Next">→</button></nav></header>
+<main><div id="view"><div id="frame"><img id="full" alt="Selected export"></div></div>
+<section><small id="position"></small><h1 id="title"></h1><b>EDITORIAL REVIEW</b><p id="reason"></p>
+<b>REPEATED SIGNALS</b><p id="signals"></p><p id="note"></p><a id="original" target="_blank">Open full JPEG ↗</a></section></main>
+<div class="row"><b>DETAILS</b><small>224 × 160 pixels each · Use 100% browser zoom</small></div><div id="strip"></div>
+<small>Signals prompt inspection when they recur at two or more points. Soft backgrounds, intentional silhouettes and textured fabric can trigger them. A quiet reading can still miss blur. Grades come from the earlier visual review.</small>
+<script>
+const data=/*FRAMES*/;
+const el=id=>document.getElementById(id),pick=el('pick'),filter=el('filter'),frame=el('frame'),view=el('view'),full=el('full');
+let list=[],index=0;
+function layout(){
+ const r=list[index],scale=Math.min(view.clientWidth/r.width,view.clientHeight/r.height);
+ frame.style.width=Math.floor(scale*r.width)+'px';
+}
+function show(n){
+ index=(n+list.length)%list.length;
+ const r=list[index];pick.value=r.name;
+ el('title').textContent=r.name;
+ el('position').textContent=(index+1)+' / '+list.length+'    ·    '+r.width+' × '+r.height;
+ el('reason').textContent=(r.grade||'Pending')+'  ·  '+r.reason;
+ el('signals').textContent=r.samples.length<2?'Too few points for a repeated warning':r.flags.join('  /  ')||'No repeated warning';
+ el('note').textContent=r.note;
+ el('original').href=r.url;
+ frame.replaceChildren(full);el('strip').replaceChildren();layout();
+ full.onload=()=>{
+  if(full.naturalWidth!==r.width||full.naturalHeight!==r.height){el('signals').textContent='Dimensions changed. Rebuild this report.';return}
+  r.samples.forEach((s,i)=>{
+   const marker=document.createElement('div'),label=document.createElement('span');
+   marker.className='marker';label.textContent=i+1;marker.append(label);
+   Object.assign(marker.style,{left:s.x/r.width*100+'%',top:s.y/r.height*100+'%',width:224/r.width*100+'%',height:160/r.height*100+'%'});
+   frame.append(marker);
+   const fig=document.createElement('figure'),canvas=document.createElement('canvas'),cap=document.createElement('figcaption');
+   canvas.width=224;canvas.height=160;canvas.getContext('2d').drawImage(full,s.x,s.y,224,160,0,0,224,160);
+   cap.textContent=(i+1)+'   ·   '+(s.label?s.label+' · ':'')+(s.hints.join(' / ')||'Inspect visually');
+   if(s.hints.length)cap.style.color='#edbf86';
+   fig.append(canvas,cap);el('strip').append(fig);
+  });
+ };
+ full.onerror=()=>el('signals').textContent='JPEG unavailable. Keep the report with its export folder.';
+ full.src=r.url;
+ history.replaceState(null,'','#'+encodeURIComponent(r.name));
+}
+const groups={'All frames':data};
+if(data[0].auto){
+ document.title='Fieldroom · Subject review';
+ document.querySelector('header b').textContent='FIELDROOM   /   SUBJECT REVIEW';
+ for(const [label,pattern] of [['Faces',/^Face/],['People',/^(Upper body|Person)/],['Boards',/board/i]])
+  groups[label]=data.filter(r=>r.samples.some(s=>pattern.test(s.label)));
+ groups['Manual check']=data.filter(r=>!r.samples.length);
+ groups['Subjects without face points']=data.filter(r=>r.samples.length&&!r.samples.some(s=>s.label.startsWith('Face')));
+}
+for(const k of ['Focus','Grain','Deep shade','Bright tones'])groups[k]=data.filter(r=>r.flags.includes(k));
+groups['Strong with warnings']=data.filter(r=>r.grade==='Strong'&&r.flags.length);
+for(const [name,rows] of Object.entries(groups))if(rows.length)filter.add(new Option(name+' · '+rows.length,name));
+function choose(){
+ list=groups[filter.value];
+ pick.replaceChildren(...list.map(r=>new Option(r.name,r.name)));
+ show(Math.max(0,list.findIndex(r=>encodeURIComponent(r.name)===location.hash.slice(1))));
+}
+pick.onchange=()=>show(pick.selectedIndex);filter.onchange=choose;
+el('prev').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);
+window.onresize=layout;window.onkeydown=e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key))show(index+(e.key==='ArrowRight'?1:-1))};
+choose();
+</script></html>

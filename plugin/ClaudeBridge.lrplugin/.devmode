@@ -1,0 +1,2 @@
+# This file being present = developer mode by default (repository loaded as-is in Lightroom).
+# The install script does not copy it.

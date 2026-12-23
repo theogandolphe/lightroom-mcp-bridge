@@ -1,0 +1,5 @@
+Pillow>=12
+tifffile>=2026.8
+numpy>=2.4
+onnxruntime>=1.29
+opencv-python-headless>=5.1

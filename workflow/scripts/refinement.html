@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · Repair check</title>
+<style>
+*{box-sizing:border-box}body{background:#101719;color:#efece6;margin:20px auto;width:94%;max-width:1200px;font:15px/1.5 system-ui}
+header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}h1{font:26px Georgia;margin:0}
+button{background:#233134;color:inherit;border:1px solid #475e63;border-radius:4px;padding:8px 14px;cursor:pointer;font:inherit}
+button[aria-pressed=true]{background:#dfbc8b;color:#191d1d}
+#stage{position:relative;margin:18px auto;width:fit-content;max-width:100%}
+#scene{display:block;max-height:46vh;max-width:100%}
+#ring{position:absolute;aspect-ratio:1;border:2px solid white;box-shadow:0 0 0 1px black;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+canvas{display:block;width:100%;margin:5px 0}b{color:#edc898}p{color:#c8d2d2}
+</style>
+<header><h1 id="title"></h1><nav id="spots"></nav></header>
+<div id="stage"><img id="scene" alt="Location on the earlier proof"><span id="ring"></span></div>
+<section><div><b>Earlier proof</b><canvas id="left"></canvas></div><div><b>Lightroom heal</b><canvas id="right"></canvas></div></section>
+<p id="summary"></p><p>These are preview crops. Check the full export for repeated texture, missing droplets and visible seams.</p>
+<script>
+const data=/*REPAIRS*/,el=k=>document.getElementById(k),a=el('scene'),b=new Image();
+el('title').textContent=data.label+' / Repair check';
+a.src=data.before;b.src=data.after;
+function select(i){
+ const s=data.spots[i],w=a.naturalWidth,h=a.naturalHeight;
+ const width=Math.round(Math.max(160,3.6*s.size*w)),height=Math.round(width*.43);
+ const x=Math.max(0,Math.min(w-width,Math.round(w*s.x-width/2))),y=Math.max(0,Math.min(h-height,Math.round(h*s.y-height/2)));
+ for(const [id,im] of [['left',a],['right',b]]){
+  const c=el(id);c.width=width;c.height=height;c.getContext('2d').drawImage(im,x,y,width,height,0,0,width,height)
+ }
+ Object.assign(el('ring').style,{width:(s.size*100+1)+'%',left:s.x*100+'%',top:s.y*100+'%'});
+ putText();
+ function putText(){el('summary').textContent=(s.reduced?'Weaker dark mark':'Check this repair')+' · Local brightness difference changed from '+s.before.toFixed(2)+' to '+s.after.toFixed(2)+' levels.'}
+ Array.from(el('spots').children).forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)))
+}
+Promise.all([a.decode(),b.decode()]).then(()=>{
+ data.spots.forEach((s,i)=>{const btn=document.createElement('button');btn.textContent='Spot '+(i+1);btn.onclick=()=>select(i);el('spots').append(btn)});
+ select(data.spots.length-1)
+}).catch(()=>el('summary').textContent='Check both proof locations.');
+</script></html>

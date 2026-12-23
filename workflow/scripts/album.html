@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Album</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101718;color:#f5f2ec;font:15px/1.45 system-ui;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;padding:0 3vw}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,footer{padding:14px 0}h1{font:normal 27px Georgia;margin:0}
+button,select,a{border:1px solid #405156;color:inherit;background:#182224;border-radius:6px;cursor:pointer;padding:8px 12px;font:inherit;text-decoration:none}
+button:hover,a:hover,button[aria-pressed=true]{background:#344446}button:disabled{opacity:.35}
+small{color:#b1c4c2}b{font-size:12px;color:#eabb87;letter-spacing:2px;text-transform:uppercase}
+main{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;position:relative}
+#view{display:flex;min-height:0;justify-content:center}#photo{display:block;object-fit:contain;max-width:100%;max-height:100%;cursor:zoom-in}
+#view.zoom{display:block;overflow:auto}#view.zoom img{max-width:none;max-height:none;cursor:zoom-out}
+#grid{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+#grid button{padding:6px}#grid img{width:100%;height:158px;object-fit:contain;display:block;margin-bottom:6px}
+#notes{position:absolute;bottom:6px;left:0;background:#101718f5;max-width:460px;padding:18px;border-left:2px solid #eabb87}
+[hidden]{display:none!important}#pos{font-variant-numeric:tabular-nums}#title{font:22px Georgia}
+@media(max-width:720px){h1{font-size:21px}header,footer{padding:8px 0}nav{gap:5px}button,select,a{padding:6px;font-size:13px}#title{font-size:17px}#grid{grid-template-columns:1fr 1fr}small{font-size:11px}}
+</style>
+<header><h1>Album</h1><nav>
+<select id="mode" aria-label="Collection"></select><button id="tiles">Overview</button><button id="info">Notes</button><a id="full" target="_blank">Full JPEG ↗</a></nav></header>
+<main><div id="view"><img id="photo" alt="Selected photograph"></div><div id="grid" hidden></div>
+<aside id="notes" hidden><b id="grade"></b><p id="reason"></p><small id="meta"></small></aside></main>
+<footer><div><b id="place"></b><div id="title"></div></div><small id="name"></small>
+<nav><button id="prev" aria-label="Previous">←</button><span id="pos"></span><button id="next" aria-label="Next">→</button></nav></footer>
+<script>
+const {photos,chapters,title:albumTitle}=/*DATA*/;
+if(albumTitle)document.title=document.querySelector('h1').textContent=albumTitle;
+const el=id=>document.getElementById(id), mode=el('mode'),photo=el('photo'),view=el('view'),grid=el('grid');
+const all=albumTitle?photos:photos.slice().sort((a,b)=>a.chapter-b.chapter||a.source.localeCompare(b.source));
+const groups={Story:photos.filter(p=>p.story),Heroes:photos.filter(p=>p.grade==='Hero'),
+ People:all.filter(p=>p.friends),Action:all.filter(p=>p.jump),'All selects':all};
+for(const name of Object.keys(groups))if(!groups[name].length)delete groups[name];
+for(let [name,rows] of Object.entries(groups))mode.add(new Option(name+' · '+rows.length,name));
+let index=0,rows=groups.Story||all;
+function show(i){
+ if(i<0||i>=rows.length)return;
+ index=i;const p=rows[i], [place,title]=chapters[p.chapter];
+ grid.hidden=true;view.hidden=false;view.classList.remove('zoom');el('tiles').textContent='Overview';
+ photo.src=p.file;photo.alt=place+' / '+title+' / '+p.source;el('full').href=p.file;
+ el('place').textContent=place+'   /   '+String(p.chapter+1).padStart(2,'0');
+ el('title').textContent=title;el('name').textContent=p.source;
+ el('grade').textContent=p.grade+' · '+p.version;el('reason').textContent=p.reason;
+ el('meta').textContent=p.width+' × '+p.height+' px   /   Lightroom '+p.copy;
+ el('pos').textContent=(i+1)+' / '+rows.length;el('prev').disabled=!i;el('next').disabled=i===rows.length-1;
+ location.replace('#'+p.source+'@'+encodeURIComponent(mode.value))
+}
+mode.onchange=()=>{rows=groups[mode.value];show(0)};
+el('tiles').onclick=()=>{
+ if(!grid.hidden)return show(index);
+ grid.replaceChildren();grid.hidden=false;view.hidden=true;el('notes').hidden=true;el('tiles').textContent='Back';
+ rows.forEach((p,i)=>{let btn=document.createElement('button'),img=new Image();img.src=p.thumb;img.alt=p.source;
+ btn.append(img,(i+1)+'   /   '+p.source);btn.onclick=()=>show(i);btn.setAttribute('aria-pressed',String(i===index));grid.append(btn)});
+ grid.children[index].scrollIntoView({block:'center'})
+};
+el('info').onclick=()=>{if(!grid.hidden)show(index);el('notes').hidden=!el('notes').hidden};
+photo.onclick=e=>{
+ const box=photo.getBoundingClientRect(),x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;
+ if(view.classList.toggle('zoom')){view.scrollLeft=x*photo.naturalWidth-view.clientWidth/2;view.scrollTop=y*photo.naturalHeight-view.clientHeight/2}
+};
+el('prev').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);
+document.onkeydown=e=>{if(e.target===mode)return;if(e.key==='ArrowLeft')show(index-1);if(e.key==='ArrowRight')show(index+1);
+ if(e.key==='Escape'){show(index);el('notes').hidden=true}};
+let start;
+view.ontouchstart=e=>start=e.touches[0].clientX;
+view.ontouchend=e=>{const d=start-e.changedTouches[0].clientX;if(!view.classList.contains('zoom')&&Math.abs(d)>65)show(index+Math.sign(d))};
+const [source,group]=decodeURIComponent(location.hash.slice(1)).split('@');
+mode.value=Object.hasOwn(groups,group)?group:groups.Story&&(!source||groups.Story.some(p=>p.source===source))?'Story':'All selects';
+rows=groups[mode.value];show(Math.max(0,rows.findIndex(p=>p.source===source)));
+</script></html>

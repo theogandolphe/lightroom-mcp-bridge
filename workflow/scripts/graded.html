@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Selects</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111414;color:#e3e5df;font:14px system-ui;--gold:#edc58b}
+main{height:100dvh;display:flex;flex-direction:column}header,footer,nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header,footer{padding:11px 2vw;justify-content:space-between;background:#181c1c}h1{font:italic 23px Georgia;margin:0 1em 0 0}
+button,select{font:inherit;color:inherit;background:#212625;border:1px solid transparent;border-radius:5px;padding:7px 10px;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#stage,#tiles{flex:1;min-height:0;overflow:auto;padding:12px 2vw}#stage{display:flex;align-items:center;justify-content:center}
+#photo{object-fit:contain;width:100%;height:100%;cursor:zoom-in}#detail{max-height:100%;overflow:auto;text-align:center}
+#detail img{margin:3px;width:320px;height:220px}#tiles{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(215px,42vw),1fr));align-content:start}
+#tiles img{width:100%;height:160px;object-fit:contain;display:block;margin-bottom:7px}
+#summary{margin:0 3vw 12px;text-align:center;color:#ccd0ca;line-height:1.5}#label{color:var(--gold)}
+h2{font:18px Georgia;color:var(--gold)}[hidden]{display:none!important}.focus header,.focus footer,.focus #summary{display:none}.focus #stage{padding:0}
+@media(max-width:800px){button,select{font-size:12px;padding:5px}h1{font-size:17px}header,footer{padding:6px}}
+</style>
+<main><header><h1 id="title"></h1><nav id="views"></nav><nav><select id="chapter" aria-label="Chapter"></select><button id="grid">Grid</button></nav></header>
+<section id="stage"><img alt="" id="photo"><div id="detail" hidden></div></section>
+<section id="tiles" hidden></section><p id="summary"></p>
+<footer><nav><button id="prev" aria-label="Previous">←</button><span id="label"></span><button id="next" aria-label="Next">→</button></nav>
+<nav id="tools"><button id="image">Edit</button><button id="previous">Earlier edit</button><button id="camera">Camera</button><button id="details">Detail crops</button><button id="full">Full view</button></nav></footer></main>
+<script>
+const data=/*DATA*/;
+const get=id=>document.getElementById(id);
+document.title=get('title').textContent=/*TITLE*/;
+const groups={Revised:data.filter(x=>x.revised),Strong:data.filter(x=>x.grade==='Strong'),Album:data.filter(x=>x.grade==='Album'),Reserve:data.filter(x=>x.grade==='Reserve'),Friends:data.filter(x=>x.friends),All:data};
+/*PROJECT_GROUPS*/
+let group,list,at=0,mode='image',grid=false;
+function button(parent,id,text,fn){const b=document.createElement('button');b.id=id;b.textContent=text;b.onclick=fn;get(parent).append(b);return b}
+function draw(){
+ const r=list[at];
+ if(mode==='previous'&&!r.previous)mode='image';
+ get('stage').hidden=get('tools').hidden=get('summary').hidden=grid;
+ get('grid').textContent=grid?'Single':'Grid';get('tiles').hidden=!grid;
+ get('prev').hidden=get('next').hidden=grid;
+ get('label').textContent=grid?list.length+' photos':(at+1)+' / '+list.length+'   ·   '+r.source+'   ·   '+r.grade;
+ get('tiles').replaceChildren();
+ if(grid){
+   list.forEach((x,i)=>{const b=button('tiles','item'+i,'',()=>{at=i;grid=false;mode='image';draw()});const im=new Image();im.src=x.thumb;im.alt=x.source;b.append(im,x.source+' · '+x.grade)});
+   return;
+ }
+ for(const k of ['image','previous','camera','details'])get(k).setAttribute('aria-pressed',String(mode===k));
+ get('previous').hidden=!r.previous;
+ get('summary').textContent=r.chapter+'   ·   '+r.reason;
+ const d=get('detail');d.replaceChildren();d.hidden=mode!=='details';
+ get('photo').hidden=get('full').hidden=!d.hidden;
+ if(d.hidden){get('photo').src=r[mode];get('photo').alt=r.source}
+ else for(const key of ['details','earlier']){
+   if(!r[key])continue;
+   const h=document.createElement('h2');h.textContent=key==='details'?'Current · native pixels':'Earlier edit · same areas';d.append(h);
+   for(const src of r[key]){const im=new Image();im.src=src;im.alt=r.source+' detail';d.append(im)}
+   d.scrollTop=0;
+ }
+}
+function filter(){list=groups[group].filter(x=>!get('chapter').value||x.chapter===get('chapter').value);at=0;mode='image';draw();get('tiles').scrollTop=0}
+function choose(name){
+ group=name;const c=get('chapter');c.replaceChildren(new Option('All chapters',''));
+ for(const title of new Set(groups[group].map(x=>x.chapter)))c.add(new Option(title,title));
+ for(const k in groups)if(groups[k].length)get(k).setAttribute('aria-pressed',String(k===name));filter()
+}
+for(const [k,v] of Object.entries(groups))if(v.length)button('views',k,k+' '+v.length,()=>choose(k));
+function step(n){if(!grid){at=(at+n+list.length)%list.length;draw()}}
+get('chapter').onchange=filter;get('grid').onclick=()=>{grid=!grid;draw()};
+get('prev').onclick=()=>step(-1);get('next').onclick=()=>step(1);
+for(const k of ['image','previous','camera','details'])get(k).onclick=()=>{mode=k;draw()};
+get('full').onclick=get('photo').onclick=()=>document.body.classList.toggle('focus');
+document.onkeydown=e=>{
+ if(e.key==='Escape'){document.body.classList.remove('focus');mode='image';grid=false;draw();return}
+ if(e.target.tagName==='SELECT'||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);
+ if(e.key==='f'&&!grid&&mode!=='details')get('full').click();
+};
+choose(groups.Revised.length?'Revised':'All');
+</script></html>

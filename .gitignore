@@ -1,0 +1,26 @@
+# Adobe SDK (download it from Adobe; not redistributable)
+docs/lr-sdk/
+# Adobe's Photoshop UXP reference (Markdown from github.com/AdobeDocs/uxp-photoshop, Apache 2.0), copied locally
+docs/ps-uxp/
+
+# Node
+node_modules/
+server/dist/
+*.tsbuildinfo
+
+# Generated packages
+dist/
+*.mcpb
+
+# Logs and local files
+logs/
+*.log
+.env
+.claude/settings.local.json
+
+# Workflow: shoots, detector files and private notes stay on this computer
+workflow/.local/
+workflow/library/
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    # The bridge targets Windows, so the tests run there too. No Adobe software is needed:
+    # the tests talk to a fake Lightroom and a fake Photoshop.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck, tests included
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Check the Lightroom plugin (Lua)
+        run: npm run lint:lua
+
+      - name: Check the Photoshop plugin (JavaScript)
+        run: npm run lint:ps
+
+  workflow:
+    # The engine and the command line run against the built server and a fake Lightroom. The Python tests use
+    # drawn pictures and invented measurements, never real photos.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: workflow/requirements.txt
+
+      - name: Build the server
+        working-directory: server
+        run: npm ci && npm run build
+
+      - name: Install the Python packages
+        run: python -m pip install -r workflow/requirements.txt
+
+      - name: Test the engine and the command line
+        working-directory: workflow
+        run: node --test
+
+      - name: Test the analysis scripts
+        working-directory: workflow
+        run: python -m unittest discover -s scripts -p "test_*.py"

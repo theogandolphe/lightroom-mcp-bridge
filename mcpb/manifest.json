@@ -1,0 +1,30 @@
+{
+  "manifest_version": "0.3",
+  "name": "claude-lightroom-bridge",
+  "display_name": "Claude Lightroom Bridge",
+  "version": "0.0.0",
+  "description": "Lets Claude read, preview and edit photos in Adobe Lightroom Classic through the Claude Bridge plugin, without taking control of the screen.",
+  "long_description": "Claude reads the open catalog, looks at photos as Lightroom renders them (with histogram and color-cast figures), changes Develop settings, applies and saves presets, crops with composition rules, creates and adjusts masks (subject, sky, background, water, gradients, luminance, local tone curves), copies a look across a series, and sorts photos. Every write is a named step in Lightroom's history and can be undone; a snapshot is taken before the first change to a photo. Needs Lightroom Classic running with the Claude Bridge plugin (plugin/ClaudeBridge.lrplugin). The server talks to the plugin on 127.0.0.1 only and makes no other network call; the previews Claude looks at are sent to Claude, like any image in a conversation. Unofficial project, not affiliated with Adobe or Anthropic.",
+  "author": {
+    "name": "theogandolphe"
+  },
+  "license": "MIT",
+  "keywords": ["lightroom", "photography", "photo editing", "raw", "develop", "masks", "presets"],
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/dist/index.js"],
+      "env": {}
+    }
+  },
+  "tools": [],
+  "compatibility": {
+    "platforms": ["win32"],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}

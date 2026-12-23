@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · Moments</title>
+<style>
+*{box-sizing:border-box}body{background:#101416;color:#f6f1e7;font:15px/1.48 system-ui;margin:0 auto;padding:20px 3vw;max-width:1800px}header,nav,.line,figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #394244;padding-bottom:15px}b,em,a{color:#f2bd80;font-style:normal;text-decoration:none}b{font-size:12px;letter-spacing:2px}button,select{border:1px solid #445054;background:#232b2d;color:inherit;border-radius:6px;padding:7px 11px;font:inherit;cursor:pointer;max-width:100%}button:hover,.active{border-color:#f2bd80}h1{font:normal 28px Georgia;margin:15px 0}small,footer{color:#adbab9;font-size:13px}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}figure{margin:0}figcaption{margin:6px 0}.photo{height:48vh;display:grid;place-items:center;background:#080a0b}canvas{max-width:100%;max-height:48vh;display:block;cursor:zoom-in}.photo.zoom canvas{cursor:zoom-out}#strip{display:flex;gap:8px;overflow:auto;padding:12px 0}#strip button{padding:5px;font-size:12px;flex:1;min-width:112px}#strip canvas{width:100%;height:88px;object-fit:contain;cursor:pointer}aside{border-left:2px solid #f2bd80;padding:2px 15px;margin:10px 0;background:#1b2224}p{margin:7px 0}footer{padding-top:12px}#strip span{display:block;color:#9ed7cd}button:disabled{opacity:.4}.tag{color:#9ed7cd} @media(max-width:760px){main{grid-template-columns:1fr}.photo{height:34vh}canvas{max-height:34vh}body{padding:12px}}
+</style>
+<header><b>FIELDROOM &nbsp; / &nbsp; MOMENTS</b><nav><select id="kind" aria-label="Filter"></select><select id="pick" aria-label="Sequence"></select><button id="prev">←</button><button id="next">→</button></nav><a href="Review.html">Shoot review ↗</a></header>
+<div id="page">
+<div class="line"><h1 id="title"></h1><nav><small id="pos"></small><button id="toggle">Hide choices</button></nav></div>
+<main></main>
+<div id="strip"></div>
+<small>Choose a thumbnail to compare with the left frame. Shift-click to replace the left frame. Click a large image for camera detail.</small>
+<aside></aside><footer></footer></div>
+<script>
+const data=/*DATA*/,get=k=>document.getElementById(k),pick=get('pick'),kind=get('kind'),main=document.querySelector('main'),strip=get('strip'),aside=document.querySelector('aside');
+let groups=[],row,a,b,visible=true,version=0,images=[];
+const filters={'All sequences':r=>true,'Story sets':r=>!r.title.startsWith('Sequence '),'Multiple picks':r=>r.choices.length>1,'Held back':r=>r.reason&&!r.choices.length};
+for(const key of new Set(data.map(r=>r.role)))filters[key]=r=>r.role===key;
+for(const [name,test] of Object.entries(filters)){let n=data.filter(test).length;if(n)kind.add(new Option(name+' · '+n,name))}
+function add(parent,tag,text=''){const x=document.createElement(tag);x.textContent=text;parent.append(x);return x}
+function filter(label){
+ groups=data.filter(filters[kind.value]);pick.replaceChildren();
+ groups.forEach((r,i)=>pick.add(new Option(r.title+'   /   '+r.frames[0].label,i)));
+ pick.selectedIndex=Math.max(0,groups.findIndex(r=>r.frames.some(f=>f.label===label)));choose()
+}
+function choose(){
+ row=groups[pick.selectedIndex];const ver=++version;
+ history.replaceState(null,'','#'+row.frames[0].label+(row.title.startsWith('Sequence ')?'':'@story'));
+ get('title').textContent=row.title+' · '+row.role;
+ get('pos').textContent=(pick.selectedIndex+1)+' of '+groups.length;
+ get('prev').disabled=pick.selectedIndex===0;get('next').disabled=pick.selectedIndex===groups.length-1;
+ const choices=row.choices.map(l=>row.frames.findIndex(f=>f.label===l));
+ const order=[...new Set([...choices,...row.inspect,...row.frames.map((_,i)=>i)])];
+ [a,b]=visible?order:[0,1];images=[];strip.replaceChildren();
+ row.frames.forEach((f,i)=>{
+  const btn=add(strip,'button'),thumb=add(btn,'canvas');thumb.width=204;thumb.height=136;
+  btn.append(f.label);add(btn,'span');
+  btn.onclick=e=>{if(e.shiftKey){if(i===b)b=a;a=i}else{if(i===a)a=b;b=i}draw()};
+  const img=new Image();img.onload=()=>{
+   if(ver!==version)return;
+   const c=document.createElement('canvas'),turn=({1:0,3:2,6:1,8:3})[f.orientation];
+   c.width=turn%2?img.height:img.width;c.height=turn%2?img.width:img.height;
+   const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(turn*Math.PI/2);ctx.drawImage(img,-img.width/2,-img.height/2);
+   images[i]=c;
+   let k=Math.min(204/c.width,136/c.height);thumb.getContext('2d').drawImage(c,(204-c.width*k)/2,(136-c.height*k)/2,c.width*k,c.height*k);
+   if(i===a||i===b)draw()
+  };img.onerror=()=>btn.title='Preview unavailable';img.src='v1/'+f.key+'.jpg'
+ });draw();
+}
+function draw(){
+ main.replaceChildren();aside.replaceChildren();
+ [...strip.children].forEach((btn,i)=>{
+  btn.classList.toggle('active',i===a||i===b);
+  const f=row.frames[i],rank=row.choices.indexOf(f.label);
+  btn.querySelector('span').textContent=visible?(rank>=0?(rank?'Companion':'Lead'):f.status==='Reserve'?'Reserve':row.inspect.includes(i)?'Auto check':'·'):'·'
+ });
+ for(const i of [a,b]){
+  const f=row.frames[i],fig=add(main,'figure'),cap=add(fig,'figcaption');
+  add(cap,'span',f.label+(visible?'   ·   '+(f.grade||'Preview only'):''));
+  const l=add(cap,'a','Inspect ↗');l.href='Review.html#'+f.label+(f.grade?'@export':'');l.target='_blank';
+  const box=add(fig,'div');box.className='photo';const c=images[i];
+  if(c){
+   const view=add(box,'canvas');
+   function paint(x,y){
+    const zoom=x!==undefined;box.classList.toggle('zoom',zoom);
+    view.width=zoom?Math.min(c.width,540):c.width;view.height=zoom?Math.min(c.height,380):c.height;
+    const dx=zoom?Math.max(0,Math.min(c.width-view.width,x*c.width-view.width/2)):0;
+    const dy=zoom?Math.max(0,Math.min(c.height-view.height,y*c.height-view.height/2)):0;
+    view.getContext('2d').drawImage(c,-Math.round(dx),-Math.round(dy));
+    view.onclick=e=>zoom?paint():paint(e.offsetX/view.clientWidth,e.offsetY/view.clientHeight)
+   }paint()
+  }
+  if(visible)add(fig,'small',f.warnings.join(' · ')||'Confirm detail at full resolution')
+ }
+ if(visible&&row.reason){add(aside,'b',row.choices.length?'EDITORIAL CHOICE   /   '+row.choices.join('   +   '):'HOLD THIS SEQUENCE');add(aside,'p',row.reason)}
+ aside.hidden=!visible||!row.reason;
+ const auto=row.inspect.map(i=>row.frames[i].label+(row.reasons[i].length?' ('+row.reasons[i].join(', ')+')':'')).join(' · ');
+ document.querySelector('footer').textContent=visible?'Automatic inspection order  /  '+(auto||'All frames on hold')+(row.breaks.length?'   ·   Possible scene change before '+row.breaks.map(i=>row.frames[i].label).join(', '):'')+'  •  Camera previews. Confirm focus before delivery.':'Camera previews in capture order.';
+}
+get('toggle').onclick=()=>{visible=!visible;get('toggle').textContent=visible?'Hide choices':'Show choices';choose()};
+function move(n){const i=pick.selectedIndex+n;if(i>=0&&i<groups.length){pick.selectedIndex=i;choose()}}
+get('prev').onclick=()=>move(-1);get('next').onclick=()=>move(1);pick.onchange=choose;kind.onchange=()=>filter();
+document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
+if(data.length){const [label,mode]=location.hash.slice(1).split('@');kind.value=mode==='story'&&data.some(filters['Story sets'])?'Story sets':'All sequences';filter(label)}else get('page').textContent='No multi-frame sequences in this shoot.'
+</script></html>

@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldroom · Lightroom studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101618;color:#f7f2e9;font:15px/1.45 system-ui;padding:0 3vw}
+header,footer,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+header,footer{padding:15px 0}h1{font:normal 27px Georgia;margin:0}small,b{color:#eabc84;letter-spacing:1px}
+a{color:#eabc84}button,select{font:inherit;background:#203033;color:inherit;border:1px solid #43575c;border-radius:5px;padding:7px 11px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#465b5e}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}figure{margin:0}
+img{display:block;width:100%;height:56vh;object-fit:contain;background:#0c1011}figcaption{margin-top:8px;color:#bdccc9}
+section.single{grid-template-columns:1fr}section.single img{height:65vh}article{border-top:1px solid #3b4949;padding-top:13px}
+p{margin:5px 0;max-width:100ch}#hold{color:#bdccc9;margin:16px 0}[hidden]{display:none!important}
+@media(max-width:760px){section{grid-template-columns:1fr}img{height:34vh}header,footer{padding:10px 0}body{font-size:14px}}
+</style>
+<header><h1>Fieldroom <small> / Light studies</small></h1><nav><button id="prev" aria-label="Previous">←</button><select id="frame" aria-label="Frame"></select><button id="next" aria-label="Next">→</button></nav>
+<nav><button id="pair">Compare</button><button id="one">First</button><button id="two">Second</button></nav></header>
+<section id="stage"><figure id="a"><a target="_blank" id="firstLink"><img id="first" alt="First Lightroom proof"></a><figcaption id="ac"></figcaption></figure>
+<figure id="b"><a target="_blank" id="secondLink"><img id="second" alt="Second Lightroom proof"></a><figcaption id="bc"></figcaption></figure></section>
+<footer><b id="result"></b><a id="camera" target="_blank">Camera preview and guides ↗</a></footer>
+<article><p id="why"></p><p id="edit"></p><p id="note"></p><p id="hold"></p></article>
+<script>
+const {records,skipped,review}=/*REPORT*/;
+const el=id=>document.getElementById(id),put=(id,t)=>el(id).textContent=t;
+let at=0;
+records.forEach((r,i)=>el('frame').add(new Option(r.label,i)));
+function show(i){
+ at=(i+records.length)%records.length;const row=records[at];el('frame').value=at;
+ for(const [key,id] of [['first','ac'],['second','bc']]){
+  const r=row[key],m=r.metrics;
+  el(key).src=r.path;el(key+'Link').href=r.path;
+  put(id,(key==='first'?'01':'02')+' · Lightroom '+r.copy+' · Near black '+m.black+'% · Near white '+m.white+'%')
+ }
+ put('result',row.pick==='Review'?'Compare visually':row.pick+' proof suggested');
+ put('why',row.reason);put('edit',row.change);
+ put('note',row.note||'Proof only. Confirm sharpness, edges and shadow noise on a full export.');
+ el('camera').href=review+'#'+encodeURIComponent(row.label);
+ location.replace('#'+row.label)
+}
+put('hold',Object.entries(skipped).map(([k,v])=>k+' held for inspection · '+v).join(' / '));
+for(const mode of ['pair','one','two'])el(mode).onclick=()=>{
+ el('a').hidden=mode==='two';el('b').hidden=mode==='one';el('stage').classList.toggle('single',mode!=='pair');
+ for(const k of ['pair','one','two'])el(k).setAttribute('aria-pressed',String(k===mode))
+};
+el('frame').onchange=()=>show(Number(el('frame').value));
+el('prev').onclick=()=>show(at-1);el('next').onclick=()=>show(at+1);
+document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')show(at+1);if(e.key==='ArrowLeft')show(at-1);if(e.key.toLowerCase()==='b')el(el('a').hidden?'one':'two').click()};
+el('pair').click();show(Math.max(0,records.findIndex(r=>r.label===location.hash.slice(1))));
+</script></html>

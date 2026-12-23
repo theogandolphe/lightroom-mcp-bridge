@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · First look</title>
+<style>
+*{box-sizing:border-box}body{background:#151715;color:#eeeae1;margin:0 auto;padding:3vw;max-width:1860px;font:15px/1.5 system-ui}
+header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #44483f;padding-bottom:16px}
+b,small{letter-spacing:.12em;font-size:11px;text-transform:uppercase;color:#e7bd89}
+h1{font:normal clamp(38px,5vw,76px) Georgia;margin:24px 0 0}p,details{color:#bdbeb5;max-width:84ch;margin:8px 0 14px}
+button,select,input,a{border:1px solid #484b42;border-radius:5px;background:#20241f;color:inherit;padding:8px 12px;font:inherit;text-decoration:none}
+button,select,summary{cursor:pointer}button:hover,a:hover{border-color:#e7bd89}button[aria-pressed=true]{background:#efce9e;color:#20241f}
+section{margin:12px 0 24px}input{max-width:180px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:30px 20px}
+canvas{display:block;background:#0d0f0d;width:100%;aspect-ratio:3/2;object-fit:contain;margin-bottom:12px}
+article a{padding:0;border:0;background:transparent}article a:hover{text-decoration:underline}article p{font-size:14px;margin:4px 0}article strong{display:block;font-weight:500;margin-top:6px}
+article details{font-size:13px}#count{margin-left:auto}summary{color:#c1cbb6}
+</style>
+<header><b>Fieldroom &nbsp; / &nbsp; <span id="run"></span></b><nav><a href="Plan.html">Editorial plan ↗</a><a href="Moments.html">Sequences ↗</a></nav></header>
+<h1>First look</h1>
+<p>Open a frame to inspect it. Guides and warnings refer to the original camera view. Recorded grades and edit notes refer to finished exports.</p>
+<details><summary>How reliable is this order?</summary><p id="stats"></p></details>
+<nav id="filters"></nav><section><select id="genre" aria-label="Genre"><option value="">All genres</option></select><input type="search" id="query" placeholder="Find a frame" aria-label="Filename"><label><input type="checkbox" id="guides"> Show possible waterlines</label><small id="count"></small></section>
+<main></main>
+<script>
+const {rows,evaluation:e,run}=/*DATA*/;
+const el=id=>document.getElementById(id);
+el('run').textContent=run;
+el('stats').textContent='Each of '+e.sessions+' sessions was scored using other sessions. The raw ranking put '+e.topStrong+' Strong frames in the first 30, against '+e.strong+' in '+e.n+' overall. Its leading grade identified only '+e.found+' of '+e.reserve+' Reserves. The queue also considers genre, bursts, coverage and recorded decisions. Every new grade needs full-size review.';
+let active='Creative review';
+const byLabel=new Map(rows.map(r=>[r.label,r]));
+const match=(r,f)=>f==='All'||r.route===f||(f==='Moment cues'&&r.cue)||(f==='Group & brief'&&r.coverage)||(f==='Focus checks'&&r.detail)||(f==='Waterlines'&&r.framing)||(f==='Timing pairs'&&r.compare);
+const filters=['Creative review','Coverage','Inspect','Album','Reviewed','Hold','Moment cues','Group & brief','Focus checks','Waterlines','Timing pairs','All'];
+if(!rows.some(r=>match(r,active)))active='All';
+for(const genre of [...new Set(rows.map(r=>r.genre))].sort())el('genre').add(new Option(genre,genre));
+for(const f of filters){
+ const b=document.createElement('button');b.textContent=f+'  '+rows.filter(r=>match(r,f)).length;b.dataset.f=f;
+ b.onclick=()=>{active=f;el('query').value='';location.hash=encodeURIComponent(f);draw()};el('filters').append(b);
+}
+function add(parent,tag,text){
+ const n=document.createElement(tag);if(text)n.textContent=text;parent.append(n);return n;
+}
+const observer=new IntersectionObserver(entries=>{
+ for(const entry of entries)if(entry.isIntersecting){
+  const c=entry.target,img=new Image();observer.unobserve(c);
+  img.onload=()=>{const t=Number(c.dataset.turn),ctx=c.getContext('2d');
+   c.width=t%2?img.height:img.width;c.height=t%2?img.width:img.height;
+   ctx.translate(c.width/2,c.height/2);ctx.rotate(t*Math.PI/2);ctx.drawImage(img,-img.width/2,-img.height/2);
+   if(c.line&&el('guides').checked){
+    const y=c.line.y*c.height,h=Math.tan(c.line.angle*Math.PI/180)*c.width/2;
+    ctx.resetTransform();ctx.beginPath();ctx.moveTo(0,y-h);ctx.lineTo(c.width,y+h);
+    ctx.strokeStyle='#0009';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle='#ffcb72';ctx.lineWidth=4;ctx.setLineDash([20,12]);ctx.stroke();
+   }};
+  img.onerror=()=>c.replaceWith('Preview unavailable');img.src='v1/'+c.dataset.key+'.jpg';
+ }
+},{rootMargin:'300px'});
+function draw(){
+ observer.disconnect();
+ document.querySelectorAll('#filters button').forEach(b=>b.setAttribute('aria-pressed',!el('query').value.trim()&&b.dataset.f===active));
+ const main=document.querySelector('main');main.replaceChildren();
+ const search=el('query').value.trim().toLowerCase();
+ const list=rows.filter(r=>(search?r.label.toLowerCase().includes(search):match(r,active))&&(!el('genre').value||r.genre===el('genre').value));
+ const paired=!search&&active==='Timing pairs';
+ main.style.gridTemplateColumns=paired?'repeat(auto-fit,minmax(min(100%,max(340px,45%)),1fr))':'';
+ el('count').textContent=list.length+(paired?' pairs':' frames')+(search?' across queues':'');
+ for(const r of paired?list.flatMap(r=>[r,byLabel.get(r.compare)]):list){
+  const card=add(main,'article'),link=add(card,'a');link.href='Review.html#'+encodeURIComponent(r.label);
+  const c=add(link,'canvas');c.line=r.line;c.dataset.key=r.key;c.dataset.turn=({3:2,6:1,8:3})[r.orientation]||0;observer.observe(c);
+  add(link,'b',r.label+' ↗');add(card,'span','  ·  '+r.genre+'  ·  '+r.route);
+  if(r.mark||r.grade)add(card,'strong',[r.mark,r.grade].filter(Boolean).join(' · '));
+  for(const text of [r.reason,r.cue,r.detail,r.framing,r.grade&&r.genre==='Possible action'&&r.check.startsWith('Confirm there')?'':r.check])if(text)add(card,'p',text);
+  if(r.compare)add(card,'a','Compare the sequence ↗').href='Moments.html#'+encodeURIComponent(r.label);
+  if(!r.grade&&!r.check&&!r.cue&&!r.framing&&!r.detail)add(card,'p',r.coverage?'Check everyone in the group and compare expressions.':r.route==='Creative review'?'Compare the burst and inspect detail before a style trial.':'Consider for the story with a light edit.');
+  const more=add(card,'details');add(more,'summary','Session '+r.session+' / sequence '+r.sequence);
+  if(r.camera)add(more,'p','Detail sampled from the '+r.camera.join(' × ')+' embedded camera JPEG. Framing guides refer to the original capture.');
+  add(more,'p','Measurements influencing Strong versus Reserve in the model. '+r.drivers.join(' · '));
+ }
+}
+function route(){
+ const f=decodeURIComponent(location.hash.slice(1));
+ if(filters.includes(f))active=f;
+ el('query').value=byLabel.has(f)?f:'';
+ el('guides').checked=['Timing pairs','Waterlines'].includes(active);
+ draw();
+}
+window.onhashchange=route;
+el('query').oninput=el('genre').onchange=el('guides').onchange=draw;route();
+</script></html>

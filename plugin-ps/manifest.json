@@ -1,0 +1,30 @@
+{
+  "manifestVersion": 5,
+  "id": "com.claude-lightroom-bridge.photoshop",
+  "name": "Claude Bridge",
+  "version": "0.12.1",
+  "main": "index.js",
+  "host": {
+    "app": "PS",
+    "minVersion": "27.0.0",
+    "data": {
+      "apiVersion": 2,
+      "loadEvent": "startup"
+    }
+  },
+  "entrypoints": [
+    {
+      "type": "command",
+      "id": "showStatus",
+      "label": {
+        "default": "Claude Bridge status"
+      }
+    }
+  ],
+  "requiredPermissions": {
+    "network": {
+      "domains": "all"
+    },
+    "localFileSystem": "fullAccess"
+  }
+}

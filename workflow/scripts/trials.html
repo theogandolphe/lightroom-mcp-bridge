@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · Creative trials</title>
+<style>
+*{box-sizing:border-box}body{background:#101315;color:#f5efe3;font:15px/1.45 "Segoe UI",sans-serif;margin:0 auto;padding:1.5vw 3vw;max-width:1900px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #414749;padding-bottom:14px}b,a,em{color:#f0bd7e;font-style:normal}b{letter-spacing:2px;font-size:12px}button,select{background:#252a2e;color:#fff;border:1px solid #50595c;border-radius:6px;font:inherit;padding:6px 12px;cursor:pointer}button:hover,select:hover{border-color:#efba77}
+h1{font:normal 27px Georgia;margin:14px 0}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+figure{margin:0;min-width:0}figcaption{display:flex;justify-content:space-between;gap:6px;margin:6px 0;align-items:center}
+.view{display:grid;background:#090b0d;place-items:center;min-height:190px;position:relative}
+img{display:block;width:100%;height:55vh;object-fit:contain;cursor:crosshair}
+canvas{max-width:100%;display:block}small,footer{color:#aab5bb;font-size:13px}p{margin:8px 0}aside{margin:14px 0;padding-left:14px;border-left:2px solid #edb56d;max-width:1050px}
+footer{border-top:1px solid #3b4244;padding-top:12px}a{text-decoration:none}
+.wide img{height:auto;aspect-ratio:1.5}.wide .view{min-height:0} @media(max-width:760px){main{grid-template-columns:1fr}body{padding:16px}img{height:62vh}}
+</style>
+<header><b>FIELDROOM &nbsp; / &nbsp; CREATIVE TRIALS</b><nav><select id="pick" aria-label="Photograph"></select><select id="region" aria-label="View"></select><button id="toggle">Hide verdict</button></nav></header>
+<div class="row"><h1 id="name"></h1><small id="mode">Click any photograph to compare the same detail across all three.</small></div>
+<main></main><aside></aside>
+<footer>Eye readings are median brightness in two 224 × 160 pixel patches, from 0 to 255. Deep black measures the percentage of the reduced image with all channels below 4.5%. Both describe the render. Neither determines the winner.</footer>
+<script>
+const data=/*DATA*/;
+const get=id=>document.getElementById(id),pick=get('pick'),region=get('region'),main=document.querySelector('main'),aside=document.querySelector('aside'),toggle=get('toggle');
+let item,point,show=true,token=0;
+for(const r of data)pick.add(new Option(r.name+' · '+r.genre,r.name));
+function node(parent,tag,text=''){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function choose(){
+ item=data[pick.selectedIndex];get('name').textContent=item.name+' · '+item.genre;
+ document.body.classList.toggle('wide',item.frames[0].size[0]>item.frames[0].size[1]);
+ document.querySelector('footer').textContent=item.frames[0].eyes.length?'Eye readings are median brightness in two 224 × 160 patches. Deep black measures near-black area.':'Near black and near white are area estimates from the rendered JPEG. Select a detail to compare the same pixels in all three versions.';
+ region.replaceChildren(new Option('Full composition','full'),...item.points.map((_,i)=>new Option(item.marks[i]||(item.genre==='Portrait'&&i<2?['Left of frame · eye','Right of frame · eye'][i]:'Detail '+(i+1)),i)),new Option('Custom point','custom'));
+ point=null;draw()
+}
+function draw(){
+ const t=++token;
+ main.replaceChildren();aside.replaceChildren();
+ toggle.hidden=!item.review;toggle.textContent=show?'Hide verdict':'Show verdict';
+ if(show&&item.review){node(aside,'b','EDITOR’S CHOICE');node(aside,'p',item.review.reason)}
+ if(show&&item.reframe){const a=node(aside,'a','Open the alternate crop at full resolution ↗');a.href=item.reframe;a.target='_blank'}
+ aside.hidden=!item.review||!show;
+ get('mode').textContent=point?'Matching native detail · choose Full composition to return':'Click any photograph to compare the same detail across all three.';
+ for(const f of item.frames){
+  const fig=node(main,'figure'),cap=node(fig,'figcaption');
+  const selected=show&&item.review?.winner===f.branch;
+  node(cap,selected?'em':'span',(f.look||({base:'Earlier edit',light:item.genre==='Portrait'?'Open light':'Color study',contrast:'Alternate'})[f.branch])+(f.mono?' · B&W':' · Color')+(selected?'  ✓':''));
+  const link=node(cap,'a','JPEG ↗');link.href=f.url;link.target='_blank';
+  const box=node(fig,'div');box.className='view';
+  const img=new Image();
+  img.onload=()=>{
+   if(t!==token)return;
+   const w=img.naturalWidth,h=img.naturalHeight;
+   if(w!==f.size[0]||h!==f.size[1]){box.textContent='Unexpected dimensions';return}
+   if(point){
+    const canvas=node(box,'canvas');canvas.width=320;canvas.height=220;
+    const x=Math.max(0,Math.min(w-320,Math.round(w*point[0])-160)),y=Math.max(0,Math.min(h-220,Math.round(h*point[1])-110));
+    canvas.getContext('2d').drawImage(img,x,y,320,220,0,0,320,220);
+    canvas.onclick=()=>{region.value='full';point=null;draw()};
+   }else{
+    box.append(img);
+    img.onclick=e=>{
+     const scale=Math.min(img.clientWidth/w,img.clientHeight/h);
+     const x=.5+(e.offsetX-img.clientWidth/2)/(w*scale),y=.5+(e.offsetY-img.clientHeight/2)/(h*scale);
+     if(x>0&&x<1&&y>0&&y<1){region.value='custom';point=[x,y];draw()}
+    }
+   }
+  };
+  img.onerror=()=>box.textContent='JPEG unavailable';img.src=f.url;
+  node(fig,'small',(f.eyes.length?'Eyes '+f.eyes.join(' / '):'Near white '+f.white+'%')+'    ·    Near black '+f.black+'%');
+  node(fig,'p',show&&item.review?item.review.notes[f.branch]:f.intent);
+ }
+}
+region.onchange=()=>{if(region.value==='custom'&&!point)region.value='full';if(region.value!=='custom')point=region.value==='full'?null:item.points[Number(region.value)];draw()};
+pick.selectedIndex=Math.max(0,data.findIndex(r=>r.name===location.hash.slice(1)));
+pick.onchange=()=>{location.replace('#'+pick.value);choose()};toggle.onclick=()=>{show=!show;draw()};choose();
+</script></html>

@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · Creative review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1900px;padding:1.5vw 3vw 3vw;background:#111315;color:#f3eee5;font:15px/1.5 "Segoe UI",sans-serif}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #394043;padding-bottom:14px}
+select,button{background:#222629;color:#fff;font:inherit;border:1px solid #454c50;border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{border-color:#e0b585}
+b,summary{font-size:12px;letter-spacing:1.5px;color:#eabd89;font-weight:600}
+h1,h2{font:normal 28px Georgia;margin:0}h2{font-size:23px}
+.row{margin:15px 0}label,small,footer{color:#abb6ba;font-size:13px}label{cursor:pointer}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,425px),1fr));gap:16px}
+figure{margin:0;min-width:0}figcaption{margin-bottom:8px}
+.stage{height:clamp(295px,44vh,780px);background:#090b0b;display:grid;place-items:center;overflow:hidden}
+.image{position:relative}img{display:block;width:100%;height:100%;object-fit:contain}.box{position:absolute;outline:1px solid #ffcb89;box-shadow:0 0 0 1px #1117}
+.palette{display:flex;height:10px;margin:10px 0 6px;border-radius:2px;overflow:hidden}.palette span{flex:1}
+.metrics{font-size:13px;color:#cececa;font-variant-numeric:tabular-nums}
+#note{border-left:2px solid #eabd89;padding:0 16px;font-size:16px;margin:16px 0}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:16px 0}
+article{border-top:1px solid #444b4e;padding-top:10px}p{margin:6px 0;color:#dce0dc}
+summary{cursor:pointer}footer{margin-top:16px}
+@media(max-width:800px){section{grid-template-columns:1fr;gap:4px}body{padding:14px}.stage{height:38vh}h1{font-size:24px}}
+</style>
+<header><b>FIELDROOM &nbsp; / &nbsp; CREATIVE REVIEW</b><nav>
+<select id="filter" aria-label="Review queue"></select><button id="prev" aria-label="Previous">←</button><select id="shot" aria-label="Photograph"></select><button id="next" aria-label="Next">→</button></nav></header>
+<div class="row"><h1 id="name"></h1><nav><label><input type="checkbox" id="guide"> Sample guide</label><select id="base" aria-label="Left comparison"></select><select id="version" aria-label="Interpretation"></select></nav></div>
+<main id="images"></main><div id="note"></div>
+<div class="row"><h2 id="title"></h2><label>Creative direction &nbsp; <select id="role"></select></label></div>
+<section><article><b>LIGHTROOM TRIAL</b><p id="trial"></p></article><article><b>COLOR</b><p id="color"></p></article><article><b>DETAIL CHECK</b><p id="check"></p></article></section>
+<p id="review"></p>
+<footer><details><summary>HOW TO READ THE MEASUREMENTS</summary>
+<p>Measurements describe these rendered views, including differences in crop. Lightness uses an sRGB approximation from 0 to 100. Shadows, midtones and highlights show the 5th, 50th and 95th percentiles. The box outlines the largest detected face or person. The face reading uses the median inside its central ellipse. The body reading uses the darker 30th percentile to reduce background influence. Surround is the median outside a wider ellipse. A box can contain sky, clothing or another person. Confirm the subject before editing.</p>
+<p>Swatches show common color families. Warm and cool percentages measure the area occupied by selected hues, excluding very dark and near-neutral pixels. They are not white balance readings. Technical grades apply to the Selects export only when multiple versions are shown. The suggested trials are local rules and do not change the image.</p></details></footer>
+<script>
+const all=/*DATA*/;
+const el=id=>document.getElementById(id),filter=el('filter'),shot=el('shot'),version=el('version'),role=el('role');
+let list,item,active;
+const sets={'All frames':all,'Compare edits':all.filter(x=>x.frames.length>1)};
+for(const key of ['Silhouette','Portrait','Action','Group','People','Place','Graphic'])sets[key]=all.filter(x=>x.frames.some(f=>f.ideas.auto.role===key));
+for(const [name,rows] of Object.entries(sets))if(rows.length)filter.add(new Option(name+' · '+rows.length,name));
+function choose(){
+ list=sets[filter.value];shot.replaceChildren(...list.map(r=>new Option(r.name,r.name)));
+ const requested=location.hash.slice(1);
+ select(Math.max(0,list.findIndex(x=>encodeURIComponent(x.name)===requested)));
+}
+function select(index){
+ item=list[(index+list.length)%list.length];shot.value=item.name;
+ el('name').textContent=item.name;version.replaceChildren(...item.frames.map(x=>new Option(x.label)));
+ el('base').replaceChildren(...item.frames.map(x=>new Option(x.label)));
+ el('base').hidden=item.frames.length===1;
+ el('base').selectedIndex=item.frames.length>2?1:0;
+ version.selectedIndex=item.frames.length-1;version.hidden=item.frames.length===1;
+ history.replaceState(null,'','#'+encodeURIComponent(item.name));show();
+}
+function node(tag,parent,text='',cls=''){
+ const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n
+}
+function card(f){
+ const fig=node('figure',el('images'));node('figcaption',fig,f.label);
+ const stage=node('div',fig,'','stage'),wrap=node('div',stage,'','image'),img=node('img',wrap);
+ img.alt=item.name+' '+f.label;
+ const size=()=>{if(!img.naturalWidth)return;const s=Math.min(stage.clientWidth/img.naturalWidth,stage.clientHeight/img.naturalHeight);wrap.style.width=img.naturalWidth*s+'px';wrap.style.height=img.naturalHeight*s+'px'};
+ img.onload=size;img.src=f.url;stage.resizeImage=size;
+ if(f.box){
+  const [x,y,u,v]=f.box;const mark=node('div',wrap,'','box');
+  Object.assign(mark.style,{left:x*100+'%',top:y*100+'%',width:(u-x)*100+'%',height:(v-y)*100+'%'});mark.hidden=!el('guide').checked
+ }
+ const pal=node('div',fig,'','palette');for(const c of f.palette)node('span',pal).style.background=c;
+ const subject=f.subject===null?'No clear sample':(f.faces?'Face ':'Body ')+f.subject+'  /  Surround '+f.surround;
+ node('div',fig,subject+'   ·   Warm '+f.warm+'%   ·   Cool '+f.cool+'%','metrics');
+ node('small',fig,'Shadows / midtones / highlights    '+f.tone.join('  /  '));
+}
+function show(){
+ active=item.frames[version.selectedIndex];el('images').replaceChildren();
+ const ref=item.frames[el('base').selectedIndex];
+ if(active!==ref)card(ref);card(active);
+ el('note').textContent=item.note;el('note').hidden=!item.note;
+ role.replaceChildren(...Object.keys(active.ideas).map(k=>new Option(k==='auto'?'Suggested · '+active.ideas.auto.role:k,k)));
+ el('review').textContent=(item.frames.length>1?'Selects review · ':'')+[item.grade,item.reason].filter(Boolean).join(' · ');
+ update();
+}
+function update(){
+ const idea=active.ideas[role.value];
+ for(const k of ['title','trial','color','check'])el(k).textContent=idea[k];
+}
+filter.onchange=choose;shot.onchange=()=>select(shot.selectedIndex);version.onchange=show;role.onchange=update;
+el('base').onchange=show;
+el('guide').onchange=()=>document.querySelectorAll('.box').forEach(b=>b.hidden=!el('guide').checked);
+el('prev').onclick=()=>select(shot.selectedIndex-1);el('next').onclick=()=>select(shot.selectedIndex+1);
+window.onresize=()=>document.querySelectorAll('.stage').forEach(s=>s.resizeImage());
+choose();
+</script></html>

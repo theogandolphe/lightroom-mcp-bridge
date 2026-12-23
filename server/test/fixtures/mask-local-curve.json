@@ -1,0 +1,103 @@
+{
+  "ai": {
+    "needsUpdate": false
+  },
+  "maskTable": [
+    {
+      "LocalHighlights2012": 0,
+      "LocalSaturation": 0,
+      "LocalMoire": 0,
+      "LocalTint": 0,
+      "LocalClarity": 0,
+      "LocalToningSaturation": 0,
+      "CorrectionName": "Mask 1",
+      "LocalWhites2012": 0,
+      "RedCurve": [
+        "0,0",
+        "128,150",
+        "255,255"
+      ],
+      "CorrectionReferenceY": 0.651544,
+      "LocalSharpness": 0,
+      "LocalDefringe": 0,
+      "LocalDehaze": 0,
+      "LocalExposure": 0,
+      "CorrectionActive": true,
+      "LocalShadows2012": 0,
+      "CorrectionReferenceX": 0.404909,
+      "LocalPointColors": [
+        "3.325221, 0.435589, 0.115424, 0.100000, 0.000000, 0.000000, 0.500000, 0.000000, 0.330000, 0.670000, 1.000000, 0.000000, 0.260000, 0.620000, 1.000000, 0.000000, 0.190000, 0.550000, 1.000000"
+      ],
+      "CorrectionID": "F1CA9C0E-5E3A-4CDB-BC14-52B7CB27817F",
+      "LocalExposure2012": 0,
+      "LocalContrast": 0,
+      "CorrectionSyncID": "0856CCED8944ED4A9908F6968143531C",
+      "LocalContrast2012": 0,
+      "LocalLuminanceNoise": 0,
+      "LocalClarity2012": 0,
+      "What": "Correction",
+      "LocalBrightness": 0,
+      "CorrectionAmount": 1,
+      "CorrectionMasks": [
+        {
+          "MaskValue": 1,
+          "Right": 0.514077,
+          "Left": 0.295741,
+          "MaskInverted": false,
+          "MaskSyncID": "41C5F201A665C64F8A6AF5C66B0DFC81",
+          "MaskBlendMode": 0,
+          "Roundness": 0,
+          "Angle": 0,
+          "Feather": 50,
+          "What": "Mask/CircularGradient",
+          "Midpoint": 50,
+          "Flipped": true,
+          "Version": 2,
+          "MaskID": "B5E2AFA0-AF43-4E79-BDD6-093D1271280D",
+          "Top": 0.270586,
+          "MaskName": "Radial Gradient 1",
+          "MaskActive": true,
+          "Bottom": 1.0325
+        }
+      ],
+      "LocalCurveRefineSaturation": 100,
+      "MainCurve": [
+        "0,0",
+        "64,40",
+        "192,215",
+        "255,255"
+      ],
+      "LocalColorVariance": [
+        "0.000000"
+      ],
+      "LocalGrain": 0,
+      "LocalTemperature": 0,
+      "LocalToningHue": 0,
+      "LocalHue": 0,
+      "LocalBlacks2012": 0,
+      "LocalTexture": 0
+    }
+  ],
+  "id": 10011,
+  "flag": "pick",
+  "fileName": "DSC02009.ARW",
+  "captureTime": "2026-08-03T17:52:32.416+01:00",
+  "crop": {
+    "CropLeft": 0,
+    "CropRight": 1,
+    "orientation": "AB",
+    "CropBottom": 1,
+    "CropTop": 0,
+    "CropAngle": 0
+  },
+  "virtualCopy": true,
+  "masks": 1,
+  "available": true,
+  "copyName": "Claude local curve capture",
+  "rating": 0,
+  "format": "RAW",
+  "dimensions": {
+    "height": 4672,
+    "width": 7008
+  }
+}

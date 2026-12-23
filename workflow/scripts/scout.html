@@ -1,0 +1,174 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldroom · Shoot review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121516;color:#f7f2e9;font:15px/1.48 system-ui}header,nav,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:18px 3vw;border-bottom:1px solid #393d3c;justify-content:space-between}b,small{color:#efbf82;letter-spacing:.12em;font-size:12px}select,input,button{background:#23292a;color:inherit;font:inherit;border:1px solid #444a49;border-radius:6px;padding:7px 10px;max-width:100%}input{width:135px}button,select{cursor:pointer}button:hover,button.active{border-color:#efbf82}main{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,29%);gap:28px;padding:20px 3vw}article{min-width:0}.stage{background:#090b0b;display:grid;place-items:center;height:57vh;overflow:hidden}canvas{max-width:100%;max-height:57vh;cursor:crosshair}h1,h2{font:normal 29px Georgia;margin:8px 0 12px}h2{font-size:23px}p{margin:8px 0 16px}section{border-top:1px solid #3f4443;padding:14px 0 2px}.line{justify-content:space-between;margin:10px 0;color:#c3cacc}#strip{display:flex;gap:6px;overflow:auto;padding-bottom:8px}#strip button{padding:4px;flex:none;font-size:12px}#strip canvas{display:block;cursor:pointer}#warnings{color:#ffd6a5}#prior{padding:12px;border-left:2px solid #efbf82;background:#202625;margin-bottom:16px}#prior:empty{display:none}.dim{color:#a6b1ae;font-size:13px}#targets{display:flex;gap:5px;flex-wrap:wrap}#targets button{font-size:13px}#mode{min-height:26px}#empty{padding:4vw} [hidden]{display:none!important}@media(max-width:850px){main{grid-template-columns:1fr}.stage{height:42vh}canvas{max-height:42vh}}
+#pair{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+#source{max-width:100%;margin:4px 0;border-color:#ae8757}
+#context{margin:6px 0 10px}#context:empty{display:none}
+#pair button{padding:4px;font-size:13px;flex:1;min-width:115px}
+#pair canvas{width:100%;max-width:224px;display:block;margin:4px auto;cursor:pointer}
+#pairNote{margin:4px 0 10px}a{color:#efbf82;text-decoration:none}.stage{position:relative}
+</style>
+<header><b>FIELDROOM &nbsp; / &nbsp; SHOOT REVIEW</b><nav><a href="Plan.html">Editorial plan ↗</a><a id='moments' href='Moments.html'>Moments ↗</a><input id="find" placeholder="Filename" aria-label="Filename"><select id="genre" aria-label="Genre"></select><select id="status" aria-label="Review status"></select><select id="flag" aria-label="Warnings"></select><button id="reset">Reset</button></nav></header>
+<div id="empty" hidden>No matching frames. Reset the filters to see the whole shoot.</div>
+<main><article>
+<div class="line"><span id="position"></span><nav><button id="prev">← Previous</button><button id="next">Next →</button></nav></div>
+<div class="stage"><canvas id="photo"></canvas></div><div class="line"><span id="meta"></span><nav><button id="export">Earlier edit</button><button id="guides">Guides</button><button id="fit">Fit frame</button></nav></div>
+<div id="strip"></div><p class="dim">Embedded camera previews · Use the arrows to browse. Click the image to inspect detail. Confirm focus and grain on the full export.</p>
+</article><aside><small id="role"></small><h1 id="title"></h1><div id="prior"></div>
+<section><small id="checks">PREVIEW CHECKS</small><p id="warnings"></p><select id="source" hidden aria-label="Inspection method"></select><p id="context"></p><div id="pair"></div><p class="dim" id="pairNote"></p><div id="targets"></div><p class="dim" id="mode"></p></section>
+<section><small id="proposal">CREATIVE DIRECTION</small><h2 id="idea"></h2><p id="trial"></p><p id="color" class="dim"></p></section>
+<section><small>BEFORE SELECTING</small><p id="check"></p></section></aside></main>
+<script>
+const data=/*DATA*/;
+const el=k=>document.getElementById(k),put=(k,v)=>el(k).textContent=v,photo=el('photo');
+let list=[],index=0,current=null,serial=0,zoom=false,overlay=false,edited=false;
+function menu(k,name,values){
+ el(k).add(new Option(name,''));
+ for(const v of [...new Set(values)].sort())el(k).add(new Option(v+' · '+values.filter(x=>x===v).length,v));
+}
+function flags(x){
+ const f=[...(x.prior?.signals||[]),...(x.prior?.focus.flags||[])];
+ if(x.prior?.subjectCheck)f.push(x.prior.subjectCheck.kind);
+ return x.warnings.concat(f.map(s=>'Export · '+s))
+}
+menu('genre','All genres',data.map(x=>x.genre));menu('status','All reviews',data.map(x=>x.status));menu('flag','All checks',data.flatMap(flags));
+function filter(label,useEdit){
+ const q=el('find').value.toLowerCase();
+ list=data.filter(x=>x.label.toLowerCase().includes(q)&&['genre','status'].every(k=>!el(k).value||el(k).value===x[k])&&(!el('flag').value||flags(x).includes(el('flag').value)));
+ document.querySelector('main').hidden=!list.length;el('empty').hidden=!!list.length;
+ if(list.length)show(Math.max(0,list.findIndex(x=>x.label===label)),useEdit);
+ else {serial++;current=null}
+}
+function load(x,cb){
+ const img=new Image(),s=serial;
+ img.onload=()=>{
+ if(s!==serial)return;
+ const c=document.createElement('canvas'),turn=({1:0,3:2,6:1,8:3})[x.orientation];
+ c.width=turn%2?img.height:img.width;c.height=turn%2?img.width:img.height;
+ const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(turn*Math.PI/2);ctx.drawImage(img,-img.width/2,-img.height/2);cb(c)
+ };
+ img.onerror=()=>{if(s===serial)put('mode','Camera preview unavailable')};
+ img.src='v1/'+x.key+'.jpg';
+}
+function inspection(r){
+ const mode=el('source').value;
+ if(mode==='auto')return r.subjectCheck.targets.slice(0,2);
+ return [r.focus.target,r.focus.other]
+}
+function pair(x){
+ const r=x.prior,f=r.focus,mode=el('source').value;
+ el('pair').replaceChildren();
+ put('context',mode==='auto'?r.subjectCheck.text:'');
+ const names=mode==='compare'?['Subject','Surroundings']:['Gold','Cyan'];
+ for(const [i,t] of inspection(r).entries()){
+  const label=names[i];
+  if(!t)continue;
+  const b=document.createElement('button'),c=document.createElement('canvas');
+  c.width=224;c.height=160;
+  const left=Math.min(current.width-224,Math.max(0,Math.round(t.point[0]*current.width)-112));
+  const top=Math.min(current.height-160,Math.max(0,Math.round(t.point[1]*current.height)-80));
+  c.getContext('2d').drawImage(current,left,top,224,160,0,0,224,160);
+  b.append(label,c,label==='Surroundings'?'Scene sample':t.name);
+  b.onclick=()=>draw(t.point);
+  el('pair').append(b);
+ }
+ put('pairNote',!f.target?'No reliable subject patch. Inspect the intended subject manually.':!f.other?'Too little independent scene detail for comparison.':'Same scale · select a patch to see it in context. Verify that the subject is the intended one.');
+ if(mode!=='compare')put('pairNote',mode==='notes'?'Editor-selected areas · click to inspect':'Automatic locations · confirm the subject visually');
+}
+function draw(pt){
+ if(!current)return;
+ zoom=!!pt;
+ const w=current.width,h=current.height;
+ const scale=edited&&!pt?Math.min(1,1920/Math.max(w,h)):1;
+ photo.width=pt?Math.min(w,640):Math.round(w*scale);photo.height=pt?Math.min(h,420):Math.round(h*scale);
+ const left=pt?Math.max(0,Math.min(w-photo.width,w*pt[0]-photo.width/2)):0;
+ const top=pt?Math.max(0,Math.min(h-photo.height,h*pt[1]-photo.height/2)):0;
+ photo.getContext('2d').drawImage(current,-Math.round(left),-Math.round(top),Math.round(w*scale),Math.round(h*scale));
+ if(edited){
+  if(!pt){
+   const ctx=photo.getContext('2d'),f=list[index].prior.focus;
+   ctx.lineWidth=4;
+   for(const [i,t] of inspection(list[index].prior).entries()){
+    const color=i?'#77e2ea':'#ffbd69';
+    if(!t)continue;
+    ctx.strokeStyle=color;
+    ctx.strokeRect(Math.min(w-224,Math.max(0,t.point[0]*w-112))*scale,Math.min(h-160,Math.max(0,t.point[1]*h-80))*scale,224*scale,160*scale);
+   }
+  }
+  put('mode',pt?'Earlier JPEG · 640 × 420 source pixels':'Earlier JPEG · colored boxes mark the samples');return
+ }
+ put('mode',pt?'Camera detail · click to return':'Suggested inspection points · verify the subject')
+ if(overlay&&!pt){
+  const ctx=photo.getContext('2d'),groups=list[index].guides;
+  ctx.lineWidth=2;ctx.strokeStyle='#ffffff80';
+  function line(x,y,u,v){ctx.beginPath();ctx.moveTo(x*w,y*h);ctx.lineTo(u*w,v*h);ctx.stroke()}
+  for(let i=1;i<8;i++){line(i/8,0,i/8,1);line(0,i/8,1,i/8)}
+  ctx.strokeStyle='#ffb34c';ctx.lineWidth=4;
+  const angles=[];
+  for(const [kind,group] of Object.entries(groups||{})){
+   for(const g of group)line(...g.xy);
+   if(group.length)angles.push(kind+' '+group.map(g=>g.angle+'°').join(', '));
+  }
+  put('mode',(angles.join(' · ')||'No matched lines')+'. Verify perspective before rotating.')
+ }
+}
+function show(i,useEdit=el('flag').value.startsWith('Export · ')){
+ if(i<0||i>=list.length)return;
+ serial++;index=i;current=null;photo.width=1;
+ const x=list[i],m=x.meta;
+ el('moments').href='Moments.html#'+encodeURIComponent(x.label);
+ edited=!!(useEdit&&x.prior?.url);
+ el('export').hidden=!x.prior?.url;put('export',edited?'Return to camera':'Earlier edit');
+ el('guides').disabled=edited;put('mode','Loading…');
+ const reviewing=el('flag').value==='Export · Editorial focus review';
+ history.replaceState(null,'','#'+encodeURIComponent(x.label)+(edited?(reviewing?'@review':'@export'):''));
+ el('prev').disabled=!i;el('next').disabled=i===list.length-1;
+ put('position',(i+1)+' of '+list.length+'   /   Session '+x.session+'   ·   Sequence '+x.sequence);
+ put('role',x.genre.toUpperCase()+'   /   '+x.status.toUpperCase());put('title',x.label);
+ put('meta',[m.mm?m.mm+' mm':'',m.seconds?(m.seconds<1?'1/'+Math.round(1/m.seconds):m.seconds)+' s':'',m.iso?'ISO '+m.iso:''].filter(Boolean).join('   ·   '));
+ put('prior',x.prior?'Earlier export · '+x.prior.grade+' — '+x.prior.reason:'');
+ el('pair').replaceChildren();put('pairNote','');put('context','');
+ const source=el('source');source.hidden=!edited;source.replaceChildren();
+ if(edited){
+  const r=x.prior,flag=el('flag').value;
+  source.add(new Option('Automatic · Edge comparison','compare'));
+  if(r.subjectCheck)source.add(new Option('Automatic · '+r.subjectCheck.kind,'auto'));
+  if(flag==='Export · '+r.subjectCheck?.kind)source.value='auto';
+  else if(r.subjectCheck&&!flag)source.value='auto';
+ }
+ put('checks',edited?'FULL EXPORT · INSPECTION PROMPTS':'PREVIEW CHECKS');
+ put('warnings',edited?([...x.prior.focus.flags,...x.prior.signals].join(' · ')||'No automatic warning. Verify focus manually.'):(x.warnings.join(' · ')||'No automatic warning. Confirm at full size.'));
+ const hold=x.status==='Reserve';
+ put('idea',hold?'Keep in Reserve':x.idea.title);put('trial',hold?'Review the recorded issue at full size before attempting a new edit.':x.idea.trial);put('color',hold?'':x.idea.color);put('check',x.idea.check);
+ el('targets').replaceChildren();
+ const targets=edited?[...x.prior.regions.map(point=>({point,kind:'Reviewed'})),...(x.prior.subjectCheck?.targets||[]).slice(2).map(t=>({point:t.point,kind:t.name})),...x.prior.automatic.map(t=>({point:t.point,kind:t.name+' · Auto'}))]:x.targets;
+ targets.slice(0,12).forEach((t,n)=>{let b=document.createElement('button');b.textContent=t.kind+' '+(n+1);b.onclick=()=>draw(t.point);el('targets').append(b)});
+ if(edited){
+  const img=new Image(),s=serial;
+  img.onload=()=>{if(s===serial){current=img;pair(x);draw()}};
+  img.onerror=()=>{if(s===serial)put('mode','Earlier JPEG unavailable')};
+  img.src=x.prior.url;
+ }else load(x,c=>{current=c;draw()});
+ const strip=el('strip');strip.replaceChildren();
+ const start=Math.max(0,Math.min(i-4,list.length-9));
+ list.slice(start,start+9).forEach((y,n)=>{
+ const b=document.createElement('button'),c=document.createElement('canvas');c.width=108;c.height=76;
+ b.append(c,y.label);b.onclick=()=>show(start+n);strip.append(b);
+ if(y===x)b.className='active';
+ load(y,a=>{let r=Math.min(108/a.width,76/a.height);c.getContext('2d').drawImage(a,(108-a.width*r)/2,(76-a.height*r)/2,a.width*r,a.height*r)})});
+ const active=strip.querySelector('.active');strip.scrollLeft=active.offsetLeft-strip.offsetLeft-strip.clientWidth/2+58;
+}
+photo.onclick=e=>draw(zoom?null:[e.offsetX/photo.clientWidth,e.offsetY/photo.clientHeight]);
+el('source').onchange=()=>{if(current&&edited){pair(list[index]);draw()}};
+el('export').onclick=()=>show(index,!edited);
+el('guides').onclick=()=>{overlay=!overlay;el('guides').classList.toggle('active',overlay);draw()};
+el('fit').onclick=()=>draw();el('prev').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);
+for(const k of ['genre','status','flag','find'])el(k).oninput=()=>filter();
+el('reset').onclick=()=>{for(const k of ['genre','status','flag','find'])el(k).value='';filter(list[index]?.label)};
+document.onkeydown=e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')show(index+1);if(e.key==='ArrowLeft')show(index-1)};
+const [initial,view]=decodeURIComponent(location.hash.slice(1)).split('@');
+if(view==='review')el('flag').value='Export · Editorial focus review';
+filter(initial,view==='export'||view==='review');
+</script></html>
