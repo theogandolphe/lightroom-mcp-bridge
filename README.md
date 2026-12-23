@@ -11,9 +11,12 @@ It works through plugins, not by taking over the mouse, and every change stays a
 > **Unofficial project.** Not affiliated with, endorsed by or connected to Adobe or Anthropic. Lightroom and Photoshop
 > are trademarks of Adobe; Claude is a trademark of Anthropic. No Adobe SDK files are included.
 
-<!-- BEFORE / AFTER PHOTO: choose one photo, save it as docs/images/before-after.jpg, then replace this comment with:
-![Before and after: one photo edited through the bridge](docs/images/before-after.jpg)
--->
+<p align="center">
+  <img src="docs/images/before-after.jpg" width="640" alt="Before and after of one photo: a kitesurfer in mid-jump against hazy hills, pale beige as the camera recorded it, then warm orange after the edit">
+</p>
+<p align="center">
+  <sub>Before: straight from the camera, cropped to match. After: edited through the bridge, in Lightroom and Photoshop.</sub>
+</p>
 
 ## What it does
 
@@ -157,6 +160,8 @@ verifies the names of the API calls.
 ## License
 
 [MIT](LICENSE) © Theo Gandolphe
+
+The before/after photo is © Théo Gandolphe, all rights reserved, and is not covered by the MIT license.
 
 Built by Théo Gandolphe: [GitHub](https://github.com/theogandolphe) ·
 [LinkedIn](https://www.linkedin.com/in/theogandolphe/) · [theogandolphe.com](https://theogandolphe.com/en/)
